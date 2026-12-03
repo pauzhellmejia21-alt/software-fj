@@ -59,6 +59,3 @@ La opción **10** del menú ejecuta las 18 operaciones automáticas (válidas e 
 - **Teléfono:** se rechazan las letras en lugar de eliminarlas. Solo se aceptan dígitos y separadores (espacios, `-`, `.`, paréntesis, `+` inicial), con 7 a 15 dígitos, y debe ingresarse como texto.
 - **Pruebas:** la opción **10** conserva las 18 operaciones (10 exitosas, 8 errores controlados). La opción **11** ejecuta 24 pruebas de validación (2 exitosas, 22 rechazos controlados, 0 errores inesperados).
 
-## Relación con el trabajo grupal
-
-_(Completar: indicar qué parte del proyecto grupal corresponde a cada integrante y cómo se relaciona el cuaderno `Software_FJ_Cuaderno.ipynb` con este repositorio.)_
