@@ -16,6 +16,8 @@ class Entidad(ABC):
         # Un identificador ausente o vacío es un parámetro faltante.
         if identificador is None or not str(identificador).strip():
             raise ParametroFaltanteError("El identificador es obligatorio.")
+        if isinstance(identificador, bool):
+            raise DatosInvalidosError("El identificador no puede ser un valor booleano.")
         self._identificador = str(identificador).strip()
 
     @property
@@ -76,7 +78,15 @@ class Cliente(Entidad):
     def telefono(self, valor):
         if valor is None:
             raise ParametroFaltanteError("El teléfono del cliente es obligatorio.")
-        numero = re.sub(r"\D", "", str(valor))  # elimina espacios, guiones, etc.
+        if not isinstance(valor, str):
+            raise DatosInvalidosError("El teléfono debe ingresarse como texto.")
+        texto = valor.strip()
+        # Solo dígitos y separadores comunes: las letras se RECHAZAN, no se eliminan.
+        if not re.fullmatch(r"\+?[0-9\s\-().]+", texto):
+            raise DatosInvalidosError(
+                "El teléfono solo puede contener dígitos y separadores "
+                "(espacios, -, ., paréntesis, + inicial).")
+        numero = re.sub(r"\D", "", texto)  # se guardan únicamente los dígitos
         if not 7 <= len(numero) <= 15:
             raise DatosInvalidosError("El teléfono debe contener entre 7 y 15 dígitos.")
         self._telefono = numero

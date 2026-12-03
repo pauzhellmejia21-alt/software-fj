@@ -5,13 +5,14 @@ y describir. El cálculo del costo final (con impuestos y descuentos) vive en
 la clase base y se ofrece en varias variantes (sobrecarga).
 """
 
-import math
 from abc import abstractmethod
 
 from .entidades import Entidad
-from .excepciones import (CalculoInconsistenteError, DatosInvalidosError,
-                          ParametroFaltanteError, ServicioNoDisponibleError)
+from .excepciones import (DatosInvalidosError, ParametroFaltanteError,
+                          ServicioNoDisponibleError)
 from .registro import logger
+from .validaciones import (validar_costo, validar_descuento, validar_entero,
+                           validar_impuesto, validar_numero)
 
 IVA = 0.19  # impuesto por defecto
 
@@ -26,15 +27,10 @@ class Servicio(Entidad):
         super().__init__(identificador)
         if nombre is None or not str(nombre).strip():
             raise ParametroFaltanteError("El nombre del servicio es obligatorio.")
-        try:
-            tarifa = float(tarifa_base)
-        except (TypeError, ValueError) as error:
-            # Encadenamiento: se conserva el error original como causa.
-            raise DatosInvalidosError("La tarifa debe ser numérica.") from error
-        if tarifa <= 0:
-            raise DatosInvalidosError("La tarifa debe ser mayor que cero.")
+        # Rechaza texto, booleanos, NaN, infinitos y valores <= 0.
+        tarifa = validar_numero(tarifa_base, "La tarifa", 0, minimo_incluido=False)
         self._nombre = str(nombre).strip()
-        self._tarifa_base = tarifa
+        self._tarifa_base = float(tarifa)
         self._disponible = True
 
     @property
@@ -76,14 +72,10 @@ class Servicio(Entidad):
     def calcular_costo_total(self, duracion, cantidad=1, impuesto=IVA, descuento=0):
         """Variante completa: valida, aplica impuesto y descuento, y revisa coherencia."""
         self.validar_parametros(duracion, cantidad)
-        if not 0 <= impuesto <= 1:
-            raise CalculoInconsistenteError("El impuesto debe estar entre 0 y 1.")
-        if not 0 <= descuento < 1:
-            raise CalculoInconsistenteError("El descuento debe estar entre 0 y menos de 1.")
+        impuesto = validar_impuesto(impuesto)    # número real entre 0 y 1
+        descuento = validar_descuento(descuento)  # número real en [0, 1)
         total = self.calcular_subtotal(duracion, cantidad) * (1 + impuesto) * (1 - descuento)
-        if not math.isfinite(total) or total <= 0:
-            raise CalculoInconsistenteError("El costo calculado no es un valor positivo válido.")
-        return total
+        return validar_costo(total)              # positivo y finito
 
     def calcular_costo(self, duracion, cantidad=1):
         """Variante 1: solo duración (y cantidad). Usa el IVA por defecto."""
@@ -106,13 +98,10 @@ class ReservaSala(Servicio):
 
     def __init__(self, identificador, nombre, tarifa_base, capacidad):
         super().__init__(identificador, nombre, tarifa_base)
-        if not isinstance(capacidad, int) or capacidad <= 0:
-            raise DatosInvalidosError("La capacidad de la sala debe ser un entero positivo.")
-        self.capacidad = capacidad
+        self.capacidad = validar_entero(capacidad, "La capacidad de la sala", 1)
 
     def validar_parametros(self, duracion, cantidad=1):
-        if not isinstance(duracion, (int, float)) or not 0 < duracion <= 12:
-            raise DatosInvalidosError("La duración de la sala debe ser mayor a 0 y máximo 12 horas.")
+        validar_numero(duracion, "La duración de la sala", 0, 12, minimo_incluido=False)
 
     def calcular_subtotal(self, duracion, cantidad=1):
         return self.tarifa_base * duracion  # tarifa por hora
@@ -128,15 +117,20 @@ class AlquilerEquipo(Servicio):
 
     def __init__(self, identificador, nombre, tarifa_base, unidades_disponibles):
         super().__init__(identificador, nombre, tarifa_base)
-        if not isinstance(unidades_disponibles, int) or unidades_disponibles < 0:
-            raise DatosInvalidosError("Las unidades disponibles deben ser un entero no negativo.")
         self.unidades_disponibles = unidades_disponibles
 
+    @property
+    def unidades_disponibles(self):
+        """Inventario actual; solo admite enteros no negativos."""
+        return self._unidades_disponibles
+
+    @unidades_disponibles.setter
+    def unidades_disponibles(self, valor):
+        self._unidades_disponibles = validar_entero(valor, "Las unidades disponibles", 0)
+
     def validar_parametros(self, duracion, cantidad=1):
-        if not isinstance(duracion, (int, float)) or not 0 < duracion <= 30:
-            raise DatosInvalidosError("La duración del alquiler debe ser mayor a 0 y máximo 30 días.")
-        if not isinstance(cantidad, int) or cantidad <= 0:
-            raise DatosInvalidosError("La cantidad debe ser un entero positivo.")
+        validar_numero(duracion, "La duración del alquiler", 0, 30, minimo_incluido=False)
+        validar_entero(cantidad, "La cantidad", 1)
         if cantidad > self.unidades_disponibles:
             raise ServicioNoDisponibleError("No hay suficientes unidades de equipo disponibles.")
 
@@ -161,8 +155,7 @@ class AsesoriaEspecializada(Servicio):
         self.especialidad = str(especialidad).strip()
 
     def validar_parametros(self, duracion, cantidad=1):
-        if not isinstance(duracion, (int, float)) or not 0 < duracion <= 8:
-            raise DatosInvalidosError("La asesoría debe durar más de 0 y máximo 8 horas.")
+        validar_numero(duracion, "La duración de la asesoría", 0, 8, minimo_incluido=False)
 
     def calcular_subtotal(self, duracion, cantidad=1):
         return self.tarifa_base * duracion  # tarifa por hora

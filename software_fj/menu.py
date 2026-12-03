@@ -1,8 +1,10 @@
 """Menú interactivo por consola."""
 
+import math
+
 from .entidades import Cliente
 from .excepciones import DatosInvalidosError, ErrorSistema
-from .pruebas import ejecutar_pruebas
+from .pruebas import ejecutar_pruebas, ejecutar_pruebas_validacion
 from .registro import logger
 from .servicios import AlquilerEquipo, AsesoriaEspecializada, ReservaSala
 from .sistema import SistemaSoftwareFJ
@@ -37,6 +39,9 @@ def pedir_decimal(mensaje, minimo=0.01, maximo=None):
         except ValueError:
             print("Entrada inválida. Ingrese un número.")
             continue
+        if not math.isfinite(valor):  # float() acepta "nan" e "inf"
+            print("Entrada inválida. No se aceptan NaN ni infinito.")
+            continue
         if valor < minimo or (maximo is not None and valor > maximo):
             limite = f" y máximo {maximo}" if maximo is not None else ""
             print(f"El valor debe ser mayor o igual a {minimo}{limite}.")
@@ -52,6 +57,7 @@ def mostrar_menu():
                   "4. Confirmar reserva", "5. Procesar reserva", "6. Cancelar reserva",
                   "7. Consultar clientes", "8. Consultar servicios",
                   "9. Consultar reservas", "10. Ejecutar las 18 pruebas automáticas",
+                  "11. Ejecutar las pruebas de validación reforzada",
                   "0. Salir"):
         print(linea)
     print("=" * 62)
@@ -129,8 +135,10 @@ def confirmar_reserva_menu(sistema):
 
 def procesar_reserva_menu(sistema):
     reserva = sistema.buscar_reserva(pedir_texto("Código de la reserva que desea procesar: "))
+    impuesto = pedir_decimal("Impuesto (0.19 para 19%, entre 0 y 1): ", 0, 1)
     descuento = pedir_decimal("Descuento (ejemplo 0.10 para 10%, 0 para ninguno): ", 0, 0.99)
-    print(f"Reserva procesada. Total a pagar: ${reserva.procesar(descuento=descuento):,.2f}")
+    costo = reserva.procesar(impuesto=impuesto, descuento=descuento)
+    print(f"Reserva procesada. Total a pagar: ${costo:,.2f}")
 
 
 def cancelar_reserva_menu(sistema):
@@ -178,6 +186,9 @@ def ejecutar_menu_interactivo():
             break
         if opcion == "10":
             ejecutar_pruebas()
+            continue
+        if opcion == "11":
+            ejecutar_pruebas_validacion()
             continue
 
         accion = acciones.get(opcion)
